@@ -3,9 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!--
-        This permission is used for:
-        - Check the updates
-        - Load the translator images
+        This permission is only used to load the translator images on the
+        About page. Update checks are removed in this fork.
 
         And it is your choice to enable its functionality in the app's settings
     -->

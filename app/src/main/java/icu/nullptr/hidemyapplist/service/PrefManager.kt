@@ -27,7 +27,6 @@ object PrefManager {
     private const val PREF_BYPASS_RISKY_PACKAGE_WARNING = "bypass_risky_package_warning"
 
     private const val PREF_ENABLE_INTERNET = "enable_internet"
-    private const val PREF_DISABLE_UPDATE = "disable_update"
 
     private const val PREF_APP_FILTER_SHOW_SYSTEM = "app_filter_show_system"
     private const val PREF_APP_FILTER_SORT_METHOD = "app_filter_sort_method"
@@ -99,7 +98,7 @@ object PrefManager {
      * Enable/disable the Internet connection in the manager app
      *
      * States:
-     * - ENABLE_INTERNET_UNKNOWN - The user didn't pass the dialog yet
+     * - ENABLE_INTERNET_UNKNOWN - Never changed by the user (treated as OFF)
      * - ENABLE_INTERNET_ON - The user granted the Internet permission
      * - ENABLE_INTERNET_OFF - The user rejected the Internet permission
      */
@@ -114,10 +113,6 @@ object PrefManager {
                     Constants.ENABLE_INTERNET_OFF
                 }
         }
-
-    var disableUpdate: Boolean
-        get() = pref.getBoolean(PREF_DISABLE_UPDATE, false)
-        set(value) = pref.edit { putBoolean(PREF_DISABLE_UPDATE, value) }
 
     var appFilter_showSystem: Boolean
         get() = pref.getBoolean(PREF_APP_FILTER_SHOW_SYSTEM, false)

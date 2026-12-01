@@ -4,10 +4,14 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.IPackageManager
+import android.os.Binder
 import android.os.Build
 import android.os.Bundle
 import android.os.FileObserver
+import android.os.IBinder
+import android.os.Parcel
 import android.os.ParcelFileDescriptor
+import android.os.Process
 import android.os.RemoteException
 import android.provider.Settings
 import icu.nullptr.hidemyapplist.common.AppPresets
@@ -73,6 +77,12 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
 
     companion object {
         private const val TAG = "HMA-Service"
+
+        // Upper bound for a config file imported from a conflicting module
+        private const val MAX_MIGRATE_CONFIG_SIZE = 16L * 1024 * 1024
+
+        // UserHandle.PER_USER_RANGE
+        private const val PER_USER_RANGE = 100000
     }
 
     @Volatile
@@ -102,7 +112,9 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
     private val loggerLock = Any()
     val systemApps = mutableSetOf<String>()
     private val frameworkHooks = mutableSetOf<IFrameworkHook>()
-    internal var appUid = 0
+    // -1 until the manager app signature is verified
+    @Volatile
+    internal var appUid = -1
         private set
 
     private var config = AtomicReference(JsonConfig())
@@ -135,8 +147,13 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
                     }
                     loadPresetCache()
 
-                    configFileListener = object : FileObserver(configFile, CLOSE_WRITE or ATTRIB) {
+                    // Watch the data directory instead of the config file itself: the config is
+                    // replaced with an atomic rename, which drops an inotify watch on the old inode,
+                    // so a file watch would stop working after the first save from the manager.
+                    configFileListener = object : FileObserver(File(dataDir), CLOSE_WRITE or MOVED_TO) {
                         override fun onEvent(event: Int, path: String?) {
+                            if (path != configFile.name) return
+
                             if (writtenByManager) {
                                 writtenByManager = false
                                 return
@@ -588,6 +605,34 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
         }
     }
 
+    /**
+     * Only the verified manager app (any user) and system_server itself may use this binder.
+     * The binder is handed to the manager through its content provider, but every privileged
+     * method below (force stop, start activity as user, read/write config, package queries
+     * with a cleared calling identity) must not be reachable if the binder ever leaks.
+     */
+    override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+        if (code != IBinder.INTERFACE_TRANSACTION && code != IBinder.PING_TRANSACTION) {
+            enforceTrustedCaller()
+        }
+
+        return super.onTransact(code, data, reply, flags)
+    }
+
+    private fun enforceTrustedCaller() {
+        val callingUid = Binder.getCallingUid()
+        if (callingUid == Process.myUid()) return
+
+        val managerUid = appUid
+        if (managerUid >= 0 && appIdOf(callingUid) == appIdOf(managerUid)) return
+
+        logW(TAG) { "Rejected a binder call from untrusted uid $callingUid" }
+        throw SecurityException("uid $callingUid is not allowed to use this service")
+    }
+
+    // Same as the hidden UserHandle.getAppId: strip the user id part of a uid
+    private fun appIdOf(uid: Int) = uid % PER_USER_RANGE
+
     override fun getServiceVersion() = BuildConfig.APP_VERSION_CODE
 
     override fun getFilterCount() = dataHolder.totalFilterCount
@@ -610,6 +655,11 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
                 Intent.ACTION_PACKAGE_ADDED -> {
                     if (packageName == BuildConfig.APP_PACKAGE_NAME && appUid < 0) {
                         appUid = findAndVerifyAppSignature(pms)
+                    }
+
+                    // A new package may get a recycled uid, drop hide decisions cached for that uid
+                    if (extras?.getBoolean(Intent.EXTRA_REPLACING) != true) {
+                        dataHolder.clearUidCache()
                     }
 
                     /**
@@ -658,6 +708,8 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
 
                         appUid = findAndVerifyAppSignature(pms)
                     }
+
+                    dataHolder.clearUidCache()
 
                     // Handle app presets if the app is removed entirely
                     if (!pms.findApp(packageName)) {
@@ -842,10 +894,33 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
 
         val dataFile = getDataFile() ?: return false
 
-        val bytes = dataFile.readBytes()
-        synchronized(configLock) { configFile.writeBytes(bytes) }
+        return try {
+            if (dataFile.length() > MAX_MIGRATE_CONFIG_SIZE) {
+                logE(TAG) { "migrateData: config of $packageName is too large, skipping" }
+                return false
+            }
 
-        return true
+            val json = dataFile.readText()
+
+            // Do not replace the active config with something that cannot be parsed
+            JsonConfig.parse(json)
+
+            synchronized(configLock) {
+                ensureFileIsRW(configFile, true)
+
+                val tempConfig = File("$configFile.tmp")
+                tempConfig.writeText(json)
+                if (!tempConfig.renameTo(configFile)) {
+                    logE(TAG) { "migrateData: cannot replace the config file" }
+                    return false
+                }
+            }
+
+            true
+        } catch (cause: Throwable) {
+            logE(TAG, cause) { "migrateData: failed to migrate the config of $packageName" }
+            false
+        }
     }
 
     override fun reloadConfigFromFile() = synchronized(configLock) {
@@ -869,6 +944,9 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
             loading.cleanRemnantsFromConfig()
             config.set(loading)
             cache = loading
+
+            // cached hide decisions belong to the previous config
+            dataHolder.clearUidCache()
         }
 
         if (cache.configVersion != BuildConfig.CONFIG_VERSION) {

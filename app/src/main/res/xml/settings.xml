@@ -140,7 +140,7 @@
             android:title="@string/settings_force_clean_env" />
     </PreferenceCategory>
 
-    <PreferenceCategory android:title="@string/settings_update">
+    <PreferenceCategory android:title="@string/settings_network">
         <SwitchPreferenceCompat
             android:icon="@drawable/plug_connect_24px"
             android:key="enableInternet"
@@ -148,12 +148,5 @@
             app:singleLineTitle="false"
             android:title="@string/settings_enable_internet"
             android:summary="@string/settings_enable_internet_summary" />
-        <SwitchPreferenceCompat
-            android:dependency="enableInternet"
-            android:disableDependentsState="true"
-            android:icon="@drawable/outline_update_disabled_24"
-            android:key="disableUpdate"
-            app:singleLineTitle="false"
-            android:title="@string/settings_disable_update" />
     </PreferenceCategory>
 </PreferenceScreen>

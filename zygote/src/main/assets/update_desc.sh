@@ -4,17 +4,27 @@
 #  instead of 'sh update_desc.sh' after cd
 MODDIR="${0%/*}"
 
+[ -f "$MODDIR/module.prop.bak" ] || exit 0
+
 ORIG_DESC=$(grep "^description=" "$MODDIR/module.prop.bak" | cut -d= -f2-)
 ORIG_DESC_FIX=$(printf '%s\n' "$ORIG_DESC" | sed 's/[&/\]/\\&/g')
 
-STATUS_FILE=$(printf '%s' /data/misc/hide_my_applist_*/status.json)
+# Pick the first non-empty status file. printf '%s' with a glob would glue
+# several matches into one invalid path when more than one data dir exists.
+STATUS_FILE=""
+for f in /data/misc/hide_my_applist_*/status.json; do
+    if [ -s "$f" ]; then
+        STATUS_FILE="$f"
+        break
+    fi
+done
 
 echo "Status file: $STATUS_FILE"
 
-if [ -z "$STATUS_FILE" ] || [ ! -s "$STATUS_FILE" ]; then
+if [ -z "$STATUS_FILE" ]; then
     MODE="0"
 else
-    MODE=$(grep -o '"workMode":[0-9]*' $STATUS_FILE | cut -f2 -d:)
+    MODE=$(grep -o '"workMode":[0-9]*' "$STATUS_FILE" | cut -f2 -d:)
 fi
 
 case "$MODE" in

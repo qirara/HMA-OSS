@@ -16,7 +16,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.annotation.DrawableRes
-import androidx.core.net.toUri
 import androidx.core.view.isVisible
 import androidx.core.widget.TextViewCompat
 import androidx.fragment.app.Fragment
@@ -24,14 +23,10 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dev.androidbroadcast.vbpd.viewBinding
 import icu.nullptr.hidemyapplist.MyApp.Companion.hmaApp
-import icu.nullptr.hidemyapplist.common.Constants.ENABLE_INTERNET_OFF
-import icu.nullptr.hidemyapplist.common.Constants.ENABLE_INTERNET_ON
-import icu.nullptr.hidemyapplist.common.Constants.ENABLE_INTERNET_UNKNOWN
 import icu.nullptr.hidemyapplist.common.Constants.MANAGER_WORK_MODE_CRASHED
 import icu.nullptr.hidemyapplist.common.Constants.MANAGER_WORK_MODE_LOADING
 import icu.nullptr.hidemyapplist.common.Constants.MANAGER_WORK_MODE_NO_HOOKS
 import icu.nullptr.hidemyapplist.common.Constants.MANAGER_WORK_MODE_UNKNOWN
-import icu.nullptr.hidemyapplist.data.fetchLatestUpdate
 import icu.nullptr.hidemyapplist.service.PrefManager
 import icu.nullptr.hidemyapplist.service.ServiceClient
 import icu.nullptr.hidemyapplist.ui.util.ThemeUtils.attrDrawable
@@ -40,14 +35,11 @@ import icu.nullptr.hidemyapplist.ui.util.ThemeUtils.homeItemBackgroundColor
 import icu.nullptr.hidemyapplist.ui.util.ThemeUtils.themeColor
 import icu.nullptr.hidemyapplist.ui.util.applyPageWindowInsets
 import icu.nullptr.hidemyapplist.ui.util.dpToPx
-import icu.nullptr.hidemyapplist.ui.util.isTestBuild
 import icu.nullptr.hidemyapplist.ui.util.navigate
 import icu.nullptr.hidemyapplist.ui.util.setupToolbar
 import icu.nullptr.hidemyapplist.ui.util.showToast
 import icu.nullptr.hidemyapplist.util.WikiUtils
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.frknkrc44.hma_oss.BuildConfig
 import org.frknkrc44.hma_oss.R
 import org.frknkrc44.hma_oss.databinding.FragmentHomeBinding
@@ -280,10 +272,6 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
                 )
             }
         }
-
-        lifecycleScope.launch {
-            loadDialogs()
-        }
     }
 
     fun waitForService() {
@@ -403,61 +391,6 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     private fun setStatusIcon(@DrawableRes res: Int) {
         binding.statusCard.moduleStatus
             .setCompoundDrawablesRelativeWithIntrinsicBounds(res, 0, 0, 0)
-    }
-
-    private fun loadDialogs() {
-        if (PrefManager.enableInternet == ENABLE_INTERNET_UNKNOWN) {
-            loadEnableInternetDialog()
-            return
-        }
-
-        loadUpdateDialog()
-    }
-
-    private fun loadEnableInternetDialog() {
-        MaterialAlertDialogBuilder(requireContext())
-            .setCancelable(false)
-            .setTitle(R.string.settings_enable_internet)
-            .setMessage(R.string.settings_enable_internet_summary)
-            .setPositiveButton(R.string.yes) { _, _ ->
-                PrefManager.enableInternet = ENABLE_INTERNET_ON
-                loadUpdateDialog()
-            }
-            .setNegativeButton(R.string.no) { _, _ ->
-                PrefManager.enableInternet = ENABLE_INTERNET_OFF
-            }
-            .show()
-    }
-
-    private fun loadUpdateDialog() {
-        if (PrefManager.enableInternet != ENABLE_INTERNET_ON ||
-            hmaApp.updateDialogSkipped || PrefManager.disableUpdate || isTestBuild) {
-            return
-        }
-
-        fetchLatestUpdate { updateInfo ->
-            if (updateInfo.versionName != BuildConfig.VERSION_NAME) {
-                withContext(Dispatchers.Main) {
-                    MaterialAlertDialogBuilder(requireContext())
-                        .setCancelable(false)
-                        .setTitle(getString(R.string.home_new_update, updateInfo.versionName))
-                        .setMessage(updateInfo.content)
-                        .setPositiveButton(getString(R.string.home_update, updateInfo.versionName)) { _, _ ->
-                            startActivity(
-                                Intent(
-                                    Intent.ACTION_VIEW,
-                                    updateInfo.downloadUrl.toUri()
-                                )
-                            )
-                        }
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .setOnDismissListener {
-                            hmaApp.updateDialogSkipped = true
-                        }
-                        .show()
-                }
-            }
-        }
     }
 
     private fun onMenuOptionSelected(item: MenuItem) {

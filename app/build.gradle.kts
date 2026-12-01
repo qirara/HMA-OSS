@@ -32,35 +32,32 @@ abstract class GenerateTranslatorsTask : DefaultTask() {
 
         val apiKey = crowdinApiKey.get()
         val projectId = crowdinProjectId.get()
-        @Suppress("DEPRECATION")
-        val urlConnection = if (apiKey.isNotBlank()) {
+
+        // Only query Crowdin when an API key is explicitly configured in local.properties.
+        // The fork no longer downloads translators.json from the upstream GitHub releases:
+        // that file controls which avatar URLs the app loads at runtime.
+        if (apiKey.isNotBlank() && projectId.isNotBlank()) {
             logger.lifecycle("Found Crowdin API key")
 
-            val url = URL("https://crowdin.com/api/v2/projects/$projectId/members")
-            (url.openConnection() as HttpURLConnection).apply {
+            @Suppress("DEPRECATION")
+            val urlConnection = (URL("https://crowdin.com/api/v2/projects/$projectId/members")
+                .openConnection() as HttpURLConnection).apply {
                 setRequestProperty("authorization", "Bearer $apiKey")
+                readTimeout = 5_000
+                connectTimeout = 5_000
             }
-        } else {
-            val url = URL("https://github.com/frknkrc44/HMA-OSS/releases/latest/download/translators.json")
-            url.openConnection() as HttpURLConnection
-        }
 
-        // add timeouts
-        urlConnection.readTimeout = 5_000
-        urlConnection.connectTimeout = 5_000
+            val str = runCatching {
+                urlConnection.getInputStream().bufferedReader(Charsets.UTF_8).use { it.readText() }
+            }.getOrElse { "{}" }
+            urlConnection.disconnect()
 
-        val str = runCatching {
-            urlConnection.getInputStream().bufferedReader(Charsets.UTF_8).use { it.readText() }
-        }.getOrElse { "{}" }
-        urlConnection.disconnect()
+            val json = runCatching {
+                JsonParser.parseString(str).asJsonObject
+            }.getOrElse {
+                JsonObject()
+            }
 
-        val json = runCatching {
-            JsonParser.parseString(str).asJsonObject
-        }.getOrElse {
-            JsonObject()
-        }
-
-        if (apiKey.isNotBlank()) {
             val translators = json.getAsJsonArray("data")
 
             if (translators != null) {
@@ -69,8 +66,9 @@ abstract class GenerateTranslatorsTask : DefaultTask() {
                         item.asJsonObject.getAsJsonObject("data")
                     }.getOrNull()
                     if (translator == null) continue
-                    val avatarUrl = translator.get("avatarUrl").asString
-                    val username = translator.get("username").asString
+                    val avatarUrl = runCatching { translator.get("avatarUrl").asString }.getOrNull()
+                    val username = runCatching { translator.get("username").asString }.getOrNull()
+                    if (avatarUrl == null || username == null || !avatarUrl.startsWith("https://")) continue
                     val fullName = try {
                         translator.get("fullName").asString
                     } catch (_: Throwable) {
@@ -84,8 +82,6 @@ abstract class GenerateTranslatorsTask : DefaultTask() {
                     }
                 }
             }
-        } else {
-            json.keySet().forEach { translatorsMap[it] = json.get(it).asString }
         }
 
         val translatorJson = JSONObject(translatorsMap).toJSONString()

@@ -148,7 +148,8 @@ zygisk {
     description = "A Zygisk backend for HMA-OSS"
     entrypoint = "org.frknkrc44.hma_oss.zygote.ZygoteEntry"
     archiveName = "${rootProject.name}-ZYGISK-${android.defaultConfig.versionName}"
-    updateJson = "https://furkank.net/hma_oss_update_checker.json"
+    // updateJson is intentionally not set: this fork must not receive module
+    // updates from the upstream update server (no updateJson in module.prop).
     isAddVariantToArchiveName = true
 }
 
