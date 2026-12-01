@@ -39,7 +39,10 @@ fun getUncommittedSuffix(): String {
     val shortRef = "git rev-parse --short HEAD".execute()
 
     if (ciBuild) {
+        // Branch names may contain '/', which would end up in APK/ZIP file names and break
+        // the manager APK path used by the zygote module, so keep the version name path-safe.
         val headRefVal = providers.environmentVariable("GITHUB_HEAD_REF").orElse("HEAD").get()
+            .replace('/', '_')
         return "$headRefVal-$shortRef"
     }
 
