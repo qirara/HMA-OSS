@@ -124,6 +124,10 @@ androidComponents {
         val generateSignInfo = tasks.register<GenerateSignInfoTask>("generate${variantCapped}SignInfo") {
             description = "Generates the signature info used to verify the manager APK"
 
+            // On a fresh machine the debug keystore only exists after AGP's signing
+            // validation created it, so read the certificate after that has run.
+            dependsOn("validateSigning$variantCapped")
+
             storeType.set(sign?.storeType)
             storeFile.set(sign?.storeFile)
             storePassword.set(sign?.storePassword)
