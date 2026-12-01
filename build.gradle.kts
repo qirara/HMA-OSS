@@ -21,7 +21,8 @@ fun String.execute(currentWorkingDir: File = file("./")): String {
 }
 
 val localProperties = Properties()
-localProperties.load(file("local.properties").inputStream())
+// local.properties is optional (e.g. CI or a fresh clone without signing keys)
+file("local.properties").takeIf { it.exists() }?.inputStream()?.use { localProperties.load(it) }
 val ciBuild = providers.environmentVariable("CI").isPresent
 val officialBuild = localProperties.getProperty("officialBuild", "false") == "true"
 extra["officialBuild"] = officialBuild
@@ -38,7 +39,10 @@ fun getUncommittedSuffix(): String {
     val shortRef = "git rev-parse --short HEAD".execute()
 
     if (ciBuild) {
+        // Branch names may contain '/', which would end up in APK/ZIP file names and break
+        // the manager APK path used by the zygote module, so keep the version name path-safe.
         val headRefVal = providers.environmentVariable("GITHUB_HEAD_REF").orElse("HEAD").get()
+            .replace('/', '_')
         return "$headRefVal-$shortRef"
     }
 

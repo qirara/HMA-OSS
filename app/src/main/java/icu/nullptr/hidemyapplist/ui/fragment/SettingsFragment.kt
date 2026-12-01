@@ -110,7 +110,6 @@ class SettingsFragment : Fragment(R.layout.fragment_settings), PreferenceFragmen
                 "disableActivityLaunchProtection" -> ConfigManager.disableActivityLaunchProtection
                 "forceMountData" -> ConfigManager.forceMountData
                 "enableInternet" -> PrefManager.enableInternet == Constants.ENABLE_INTERNET_ON
-                "disableUpdate" -> PrefManager.disableUpdate
                 else -> throw IllegalArgumentException("Invalid key: $key")
             }
         }
@@ -148,7 +147,6 @@ class SettingsFragment : Fragment(R.layout.fragment_settings), PreferenceFragmen
                 "errorOnlyLog" -> ConfigManager.errorOnlyLog = value
                 "forceMountData" -> ConfigManager.forceMountData = value
                 "enableInternet" -> PrefManager.setEnableInternet(value)
-                "disableUpdate" -> PrefManager.disableUpdate = value
                 "hideIcon" -> PrefManager.hideIcon = value
                 "bypassRiskyPackageWarning" -> PrefManager.bypassRiskyPackageWarning = value
                 "disableActivityLaunchProtection" -> ConfigManager.disableActivityLaunchProtection = value

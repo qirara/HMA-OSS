@@ -73,9 +73,12 @@ class ContentProviderHook : IFrameworkHook {
                         }
 
                         logD(TAG) { "@spoofSettings QUERY $name in $database replaced for $caller" }
+                        val original = returnValue.result as? Cursor
                         returnValue.result = MatrixCursor(columnNames, 1).apply {
                             addRow(returnedArray)
                         }
+                        // the original cursor is no longer returned to anyone, release it
+                        runCatching { original?.close() }
 
                         service.increaseSettingsFilterCount(caller)
                     }
@@ -130,6 +133,9 @@ class ContentProviderHook : IFrameworkHook {
                     }
 
                     service.increaseSettingsFilterCount(caller, filteredEntryCount)
+
+                    // the original cursor is replaced below, release it
+                    runCatching { result.close() }
 
                     returnValue.result = MatrixCursor(columns.keys.toTypedArray(), columns.size).apply {
                         val size = columns.values.first().size

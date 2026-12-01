@@ -183,7 +183,7 @@
     <string name="settings_disable_hooks">停用注入點</string>
     <string name="settings_disable_hooks_summary">當某些功能與其他模組衝突時，您可以停用它們</string>
     <string name="settings_enable_internet">啓用互聯網連接</string>
-    <string name="settings_enable_internet_summary">如果您关闭了此选项，该应用将失去所有与互联网相关的功能</string>
+    <string name="settings_enable_internet_summary">僅用於在關於頁面載入譯者頭像，關閉時應用程式不會發出任何網路請求</string>
     <string name="settings_default_config">新應用程式的應用程式配置</string>
     <string name="settings_default_config_summary">這將把已定義的配置套用到所有新應用程式，但如果您之前已套用過設定，將會保留新應用程式的現有配置。</string>
     <string name="settings_language">語言</string>
@@ -203,6 +203,7 @@
     <string name="settings_force_clean_env_summary">只有在系統服務無法啟動的情況下使用，否則使用上一個選項</string>
     <string name="settings_force_clean_env_toast_successful">已清理執行環境</string>
     <string name="settings_update">更新</string>
+    <string name="settings_network">網路</string>
     <string name="settings_disable_update">禁用更新通知</string>
     <!-- Bulk config wizard -->
     <string name="title_bulk_config_wizard">批量配置精靈</string>

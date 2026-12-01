@@ -22,6 +22,7 @@ import coil3.request.transformations
 import coil3.transform.CircleCropTransformation
 import dev.androidbroadcast.vbpd.viewBinding
 import icu.nullptr.hidemyapplist.common.Constants
+import icu.nullptr.hidemyapplist.data.AppConstants
 import icu.nullptr.hidemyapplist.data.AppConstants.allAppIcons
 import icu.nullptr.hidemyapplist.service.PrefManager
 import icu.nullptr.hidemyapplist.ui.util.AccessibilityUtils
@@ -72,11 +73,11 @@ class AboutFragment : Fragment(R.layout.fragment_about) {
 
             if (PrefManager.systemWallpaper) {
                 linkGithub.background.alpha = 0xAA
-                linkTelegram.background.alpha = 0xAA
             }
 
-            setOnClickUrl(linkGithub, "https://github.com/frknkrc44/HMA-OSS")
-            setOnClickUrl(linkTelegram, "https://t.me/aerathfuns")
+            // This fork does not point to the upstream repository or its channel
+            setOnClickUrl(linkGithub, AppConstants.SOURCE_CODE_URL)
+            linkTelegram.isVisible = false
 
             appInfoTop.backgroundTintList = tint
             (appName.parent as View).backgroundTintList = tint

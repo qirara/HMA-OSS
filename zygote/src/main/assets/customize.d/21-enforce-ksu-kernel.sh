@@ -24,8 +24,14 @@ if [ "$KSU" ]; then
 
     # kernel and manager version mismatch
     if [ "$KSU_VER_CODE" != "$KSU_KERNEL_VER_CODE" ]; then
-        ui_print "$KSU_VERSION_MISMATCH_WARN"
-        ui_print "$(INSTALLER_CONTINUE_MSG 5)"
-        sleep 5
+        if [ "$BAKASU" ]; then
+            # BakaSU builds the kernel and ksud from separate checkouts and officially supports
+            # other managers on its kernel, so a mismatch is expected there: inform, do not stall.
+            ui_print "- BakaSU: ksud $KSU_VER_CODE, kernel $KSU_KERNEL_VER_CODE"
+        else
+            ui_print "$KSU_VERSION_MISMATCH_WARN"
+            ui_print "$(INSTALLER_CONTINUE_MSG 5)"
+            sleep 5
+        fi
     fi
 fi

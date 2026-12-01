@@ -12,6 +12,8 @@ import org.frknkrc44.hma_oss.zygote.util.ActivityManagerUtils.registerUidObserve
 import org.frknkrc44.hma_oss.zygote.util.Logcat.logD
 import org.frknkrc44.hma_oss.zygote.util.Logcat.logE
 import org.frknkrc44.hma_oss.zygote.util.Logcat.logI
+import org.frknkrc44.hma_oss.zygote.util.Logcat.logW
+import org.frknkrc44.hma_oss.zygote.util.ServiceUtils.getPackagesForUidLocal
 import org.frknkrc44.hma_oss.zygote.util.ServiceUtils.waitForService
 import org.frknkrc44.hma_oss.zygote.util.UidObserverAdapter
 import org.frknkrc44.hma_oss.zygote.util.ZLUtils.getStaticIntField
@@ -31,6 +33,14 @@ object UserService {
             }
 
             try {
+                // Defense in depth: never hand the binder to a uid that does not (or no longer)
+                // belong to the manager package, e.g. a stale uid recycled by another app.
+                val pms = service?.pms ?: return
+                if (BuildConfig.APP_PACKAGE_NAME !in getPackagesForUidLocal(pms, uid)) {
+                    logW(TAG) { "uid $uid does not belong to the manager app, binder not sent" }
+                    return
+                }
+
                 val userId = getUserFromCallingUid(uid)
 
                 logD(TAG) { "Calculated user id: $userId" }

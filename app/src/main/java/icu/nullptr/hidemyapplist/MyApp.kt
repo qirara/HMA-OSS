@@ -24,7 +24,6 @@ class MyApp : Application() {
                 ServiceClient.log(Log.ERROR, "MyApp", e.stackTraceToString())
             }
     )
-    var updateDialogSkipped: Boolean = false
 
     fun loadConfiguration() {
         if (ServiceClient.serviceVersion > 0) {
