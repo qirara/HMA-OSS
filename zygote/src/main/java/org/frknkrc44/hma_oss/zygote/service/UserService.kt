@@ -22,13 +22,18 @@ object UserService {
 
     private const val TAG = "HMA-UserService"
 
+    // UserHandle.PER_USER_RANGE
+    private const val PER_USER_RANGE = 100000
+
     private val managerAppUid get() = service?.appUid ?: -1
 
     var service: HMAService? = null
 
     private val uidObserver = object : UidObserverAdapter() {
         override fun onUidActive(uid: Int) {
-            if (managerAppUid < 0 || uid != managerAppUid) {
+            // Compare app ids, not full uids: the manager may run in several users or profiles
+            // (work profile, dual apps) and every instance needs the binder.
+            if (managerAppUid < 0 || uid % PER_USER_RANGE != managerAppUid % PER_USER_RANGE) {
                 return
             }
 
