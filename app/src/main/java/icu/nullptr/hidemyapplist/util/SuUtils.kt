@@ -4,9 +4,9 @@ object SuUtils {
 
     fun execPrivileged(cmd: String): Boolean {
         return try {
-            // Pass the whole command as one argument of `su -c`. The single string form
-            // splits it on spaces, so su implementations that only take the first token
-            // after -c (e.g. KernelSU's) would run `rm` alone, and the glob is never expanded.
+            // Pass the whole command as one argument of `su -c`. The single string form is split
+            // on spaces, so the result would depend on whether the su implementation joins the
+            // arguments after -c again (Magisk and KernelSU/BakaSU do, others may not).
             val exec = Runtime.getRuntime().exec(arrayOf("su", "-c", cmd))
             exec.waitFor()
             return exec.exitValue() == 0

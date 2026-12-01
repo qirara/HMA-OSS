@@ -37,14 +37,14 @@ done
 
 if [ -z "$ZYGISK_NAME" ]
 then
-    if [ "$ZYGISK_ENABLED" == "1" ]
+    if [ "$ZYGISK_ENABLED" = "1" ]
     then
         ZYGISK_NAME="$FALLBACK_ZYGISK_NAME"
     else
         # because ZYGISK_ENABLED is not working properly
         MAGISK_ZYGISK=$(magisk --sqlite "SELECT value FROM settings WHERE key = 'zygisk'" 2> /dev/null | cut -f2 -d=)
 
-        if [ "$MAGISK_ZYGISK" == "1" ]
+        if [ "$MAGISK_ZYGISK" = "1" ]
         then
             ZYGISK_NAME="$FALLBACK_ZYGISK_NAME"
         fi
