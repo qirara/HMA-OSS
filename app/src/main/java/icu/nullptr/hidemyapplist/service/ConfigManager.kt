@@ -41,18 +41,38 @@ object ConfigManager {
     private const val TAG = "ConfigManager"
     private var config = JsonConfig()
 
+    /**
+     * True once the config was read from the service. Until then [config] only holds defaults,
+     * and saving it would replace the user's real config with them (e.g. a screen saving before
+     * the service delivered its binder, or a failed read), so saves are refused.
+     */
+    @Volatile
+    private var loaded = false
+
     fun init() {
+        val rawConfig = ServiceClient.configOrNull
+        if (rawConfig == null) {
+            log(Log.ERROR, TAG, "Cannot read the config from the service, saving stays disabled")
+            return
+        }
+
         try {
-            val rawConfig = ServiceClient.config
             config = JsonConfig.parse(rawConfig)
-        } catch (_: Throwable) {
-            // ignore the issues
+            loaded = true
+        } catch (cause: Throwable) {
+            log(Log.ERROR, TAG, "Cannot parse the config from the service, saving stays disabled\n" +
+                    cause.stackTraceToString())
         }
 
         config.configVersion = BuildConfig.CONFIG_VERSION
     }
 
     fun saveConfig() {
+        if (!loaded) {
+            log(Log.WARN, TAG, "Config is not loaded from the service yet, refusing to overwrite it")
+            return
+        }
+
         ServiceClient.config = config.toString()
     }
 
@@ -136,6 +156,8 @@ object ConfigManager {
     fun importConfig(json: String) {
         config = JsonConfig.parse(json)
         config.configVersion = BuildConfig.CONFIG_VERSION
+        // an import replaces the whole config on purpose
+        loaded = true
         saveConfig()
     }
 
@@ -313,6 +335,8 @@ object ConfigManager {
 
     fun resetConfig() {
         config = JsonConfig()
+        // a reset replaces the whole config on purpose
+        loaded = true
         saveConfig()
     }
 }

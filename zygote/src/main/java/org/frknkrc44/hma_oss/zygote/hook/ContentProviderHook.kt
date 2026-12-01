@@ -187,14 +187,24 @@ class ContentProviderHook : IFrameworkHook {
         }
     }
 
-    private fun getCallingPackages(args: Array<Any?>): Array<String> = try {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val attrSource = args.firstWithType<AttributionSource>()
-            arrayOf(attrSource.packageName!!)
-        } else {
-            arrayOf(args.firstWithType<String>())
-        }
-    } catch (_: Throwable) {
-        ServiceUtils.getPackagesForUidLocal(pms)
+    /**
+     * The package name in the AttributionSource (or the callingPkg string on Android 11-) is
+     * written by the client and is only checked later by the provider itself. Trusting it here
+     * would let an app ask for a setting "as" another package and compare the spoofed value with
+     * the real one, which reveals the spoofing. Only accept it when it belongs to the binder
+     * calling uid, otherwise fall back to the packages of that uid.
+     */
+    private fun getCallingPackages(args: Array<Any?>): Array<String> {
+        val uidPackages = ServiceUtils.getPackagesForUidLocal(pms)
+
+        val claimed = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                args.firstWithType<AttributionSource>().packageName
+            } else {
+                args.firstWithType<String>()
+            }
+        }.getOrNull()
+
+        return if (claimed != null && claimed in uidPackages) arrayOf(claimed) else uidPackages
     }
 }

@@ -44,6 +44,7 @@ jobs:
       # Secrets are passed through env instead of being expanded into the script text,
       # so their content can never be interpreted by the shell.
       - name: Write key
+        id: writeKey
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
         env:
           KEY_STORE: ${{ secrets.KEY_STORE }}
@@ -64,6 +65,7 @@ jobs:
             echo "fileDir=$(pwd)/key.jks"
           } >> local.properties
           printf '%s' "$KEY_STORE" | base64 --decode > key.jks
+          echo "official=true" >> "$GITHUB_OUTPUT"
 
       - name: Cache gradle
         uses: actions/cache@v6
@@ -83,6 +85,7 @@ jobs:
         run: |
           ./gradlew :app:assemble
           echo "translatorsJson=$(find app/build/generated -name translators.json -print -quit)" >> $GITHUB_OUTPUT
+          echo "releaseApk=$(ls app/build/outputs/apk/release/*.apk)" >> $GITHUB_OUTPUT
 
       - name: Upload APK mappings
         uses: actions/upload-artifact@v7
@@ -120,7 +123,10 @@ jobs:
           name: ${{ steps.buildModule.outputs.debugName }}
           path: ${{ steps.buildModule.outputs.debugFile }}
 
+      # Only builds signed with the release key become GitHub releases. A build made with the
+      # runner's throwaway debug key cannot update a manager installed from an earlier release.
       - name: Upload to GitHub release
+        if: steps.writeKey.outputs.official == 'true'
         uses: softprops/action-gh-release@v3
         with:
           fail_on_unmatched_files: true
@@ -130,5 +136,6 @@ jobs:
           files: |
             ${{ steps.buildModule.outputs.releaseFile }}
             ${{ steps.buildModule.outputs.debugFile }}
+            ${{ steps.buildAPK.outputs.releaseApk }}
             ${{ steps.buildAPK.outputs.translatorsJson }}
           tag_name: oss-${{ steps.buildModule.outputs.ossNum }}

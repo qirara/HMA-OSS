@@ -5,7 +5,7 @@ import android.content.Intent
 import android.os.Build
 import com.v7878.unsafe.invoke.EmulatedStackFrame
 import icu.nullptr.hidemyapplist.common.Utils.generateRandomHex
-import org.frknkrc44.hma_oss.common.BuildConfig
+import icu.nullptr.hidemyapplist.common.Utils.generateRandomString
 import org.frknkrc44.hma_oss.zygote.service.ReturnValue
 import org.frknkrc44.hma_oss.zygote.util.CollectionUtils.firstOrNullWithType
 import org.frknkrc44.hma_oss.zygote.util.Logcat.logD
@@ -95,12 +95,21 @@ class BroadcastHook : IFrameworkHook {
 
             (getObjectField(record, "intent") as Intent).apply {
                 this.component = null
-                this.`package` = "${BuildConfig.APP_PACKAGE_NAME}.${generateRandomHex(4)}"
+                // Point the broadcast to a package that is not installed. Do not use our own
+                // package name here: the intent can be handed back to the caller (e.g. to the
+                // result receiver of an ordered broadcast) and must not name this module.
+                this.`package` = randomPackageName()
             }
 
             service.increaseALFilterCount(caller)
         }
     }
+
+    private fun randomPackageName() =
+        "${generateRandomString(1, letters)}${generateRandomHex(7)}." +
+                "${generateRandomString(1, letters)}${generateRandomHex(11)}"
+
+    private val letters = ('a'..'z').toList()
 
     private fun changeUsbStateBroadcast(intent: Intent) {
         if (config.disableActivityLaunchProtection) return

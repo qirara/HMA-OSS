@@ -41,7 +41,13 @@ fun getUncommittedSuffix(): String {
     if (ciBuild) {
         // Branch names may contain '/', which would end up in APK/ZIP file names and break
         // the manager APK path used by the zygote module, so keep the version name path-safe.
-        val headRefVal = providers.environmentVariable("GITHUB_HEAD_REF").orElse("HEAD").get()
+        // GITHUB_HEAD_REF is only filled for pull requests, it is set but empty on pushes
+        val headRefVal = listOf("GITHUB_HEAD_REF", "GITHUB_REF_NAME")
+            .firstNotNullOfOrNull { name ->
+                providers.environmentVariable(name).orNull?.takeIf { it.isNotBlank() }
+            }
+            .orEmpty()
+            .ifEmpty { "HEAD" }
             .replace('/', '_')
         return "$headRefVal-$shortRef"
     }

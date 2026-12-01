@@ -66,6 +66,16 @@ object ServiceClient : IHMAService, IBinder.DeathRecipient {
     override fun getPackagesForPreset(presetName: String) =
         service?.getPackagesForPreset(presetName)
 
+    /**
+     * The config as stored by the service, or null when it cannot be read
+     * (no service connection, or the read failed).
+     */
+    val configOrNull: String?
+        get() {
+            val descriptor = readFD(Constants.PARCEL_TYPE_CONFIG) ?: return null
+            return runCatching { readFromPipe(descriptor) }.getOrNull()
+        }
+
     var config: String
         get() {
             val descriptor = service?.readFD(Constants.PARCEL_TYPE_CONFIG) ?: return "{}"

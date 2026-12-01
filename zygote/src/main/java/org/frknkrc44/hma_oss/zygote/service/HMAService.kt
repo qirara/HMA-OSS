@@ -162,6 +162,8 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
                             reloadConfigFromFile()
                         }
                     }
+                    // writes done before the watcher existed must not hide the next real change
+                    writtenByManager = false
                     configFileListener.startWatching()
 
                     managerWorkMode = Constants.MANAGER_WORK_MODE_OK
@@ -442,6 +444,19 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
         appConfig: JsonConfig.AppConfig,
         config: JsonConfig,
     ): Boolean {
+        // The manager app is the most obvious trace of this module, so every app with hiding
+        // enabled must not see it, whatever presets or templates were picked. Only an explicit
+        // "show" entry for the manager in the per-app list overrides that. GMS and the Play Store
+        // keep the old behaviour (preset/template based), hiding apps from them can break things.
+        if (query == BuildConfig.APP_PACKAGE_NAME && caller !in Constants.riskyPackages) {
+            val explicitlyVisible = if (appConfig.useWhitelist) {
+                query in appConfig.extraAppList
+            } else {
+                query in appConfig.extraOppositeAppList
+            }
+            return !explicitlyVisible
+        }
+
         if (query in appConfig.extraAppList) return !appConfig.useWhitelist
         if (query in appConfig.extraOppositeAppList) return appConfig.useWhitelist
 
@@ -550,8 +565,6 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
         }
 
         writeFilterCount(true)
-
-        writtenByManager = false
     }
 
     private fun writeConfigInt(json: String) {
@@ -564,11 +577,15 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
             }
 
             ensureFileIsRW(configFile, true)
-            writtenByManager = true
 
             val tempConfig = File("$configFile.tmp")
             tempConfig.writeText(json)
+
+            // The watcher consumes this flag when it sees our own rename, so the config we are
+            // about to activate is not parsed a second time from disk.
+            writtenByManager = true
             if (!tempConfig.renameTo(configFile)) {
+                writtenByManager = false
                 logE(TAG) { "Sync config failed due to I/O issues, the old config remained active" }
                 return
             }
@@ -925,7 +942,10 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
 
     override fun reloadConfigFromFile() = synchronized(configLock) {
         if (!configFile.exists()) {
-            logI(TAG) { "Config file not found" }
+            // Store the defaults, so the manager can always read a config. Otherwise it cannot
+            // tell a fresh install from a failed read.
+            logI(TAG) { "Config file not found, writing the default config" }
+            writeConfig(getConfig().toString(), false)
             return@synchronized
         }
 
